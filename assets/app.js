@@ -719,6 +719,22 @@
             alert('Please fill in the highlighted field' + (missing.length > 1 ? 's' : '') + ' before continuing.');
             return;
           }
+          // Scope step: at least one chip must be chosen.
+          if (Number(fromPane.dataset.step) === 5 && $$('.chip.selected', fromPane).length === 0) {
+            alert('Please select at least one thing you need before continuing.');
+            return;
+          }
+          // Existing site step: a URL or a "where customers find you" answer is enough.
+          if (Number(fromPane.dataset.step) === 4) {
+            const url = $('#currentUrl')?.value.trim() || '';
+            const where = $('#currentWhere')?.value.trim() || '';
+            if (!url && !where) {
+              const target4 = $('#currentUrl');
+              if (target4) { target4.classList.add('input-missing'); target4.focus(); }
+              alert('Please give your current website or tell us where customers find you.');
+              return;
+            }
+          }
         }
       }
       currentStep = target;
