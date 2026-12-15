@@ -629,8 +629,9 @@
       1: { title: 'What are you looking to build?', sub: 'Select the option that best fits your business need right now.' },
       2: { title: 'What is your primary project goal?', sub: 'Tell us the key outcome that makes this project a success.' },
       3: { title: 'What is your timeline and budget?', sub: 'Help us schedule production and align technical scope.' },
-      4: { title: 'Where should we send your quote?', sub: 'Direct contact info for your official fixed-scope proposal.' },
-      5: { title: 'Your enquiry is prepared!', sub: 'Review below and send directly to WhatsApp for immediate response.' }
+      4: { title: 'How should it look and feel?', sub: 'Share your colours, style direction and mood so the design starts on the right note.' },
+      5: { title: 'Where should we send your quote?', sub: 'Direct contact info for your official fixed-scope proposal.' },
+      6: { title: 'Your enquiry is prepared!', sub: 'Review below and send directly to WhatsApp for immediate response.' }
     };
 
     let currentStep = 1;
@@ -675,9 +676,20 @@
       }
     }
 
+    function validateDesignStep() {
+      const styleDir = $('#styleDirection');
+      if (styleDir && !styleDir.value.trim()) {
+        alert('Please choose a style direction so we know how the site should feel.');
+        styleDir.focus();
+        return false;
+      }
+      return true;
+    }
+
     function setStep(target) {
       if (target < 1) target = 1;
-      if (target > 5) target = 5;
+      if (target > 6) target = 6;
+      if (target === 5 && currentStep === 4 && !validateDesignStep()) return;
       currentStep = target;
 
       panes.forEach(p => {
@@ -685,11 +697,11 @@
         p.classList.toggle('active', stepNum === currentStep);
       });
 
-      if (currentStep <= 4) {
-        const pct = Math.round((currentStep / 4) * 100);
+      if (currentStep <= 5) {
+        const pct = Math.round((currentStep / 5) * 100);
         if (progressBar) progressBar.style.width = pct + '%';
         if (percentLabel) percentLabel.textContent = pct + '%';
-        if (stepLabel) stepLabel.textContent = `STEP ${currentStep} OF 4`;
+        if (stepLabel) stepLabel.textContent = `STEP ${currentStep} OF 5`;
       } else {
         if (progressBar) progressBar.style.width = '100%';
         if (percentLabel) percentLabel.textContent = '100%';
@@ -747,6 +759,26 @@
       const whatsapp = waInput.value.trim();
       const email = emailInput.value.trim();
 
+      // Design & style preferences
+      const primaryColor = $('#primaryColor')?.value.trim() || '';
+      const secondaryColor = $('#secondaryColor')?.value.trim() || '';
+      const styleDirection = $('#styleDirection')?.value.trim() || '';
+      const mood = $('#mood')?.value.trim() || '';
+      const theme = $('#theme')?.value.trim() || '';
+      const typefacePreference = $('#typefacePreference')?.value.trim() || '';
+      const designLikes = $('#designLikes')?.value.trim() || '';
+      const designDislikes = $('#designDislikes')?.value.trim() || '';
+      const designLines = [
+        primaryColor ? `Primary Colour: ${primaryColor}` : null,
+        secondaryColor ? `Secondary Colour: ${secondaryColor}` : null,
+        styleDirection ? `Style: ${styleDirection}` : null,
+        mood ? `Mood: ${mood}` : null,
+        theme ? `Theme: ${theme}` : null,
+        typefacePreference ? `Typography: ${typefacePreference}` : null,
+        designLikes ? `Looks they like: ${designLikes}` : null,
+        designDislikes ? `Avoid: ${designDislikes}` : null
+      ].filter(Boolean);
+
       // Format summary
       const summaryLines = [
         `TRIXELTECH PROJECT ENQUIRY`,
@@ -756,6 +788,9 @@
         notes ? `Reference/Notes: ${notes}` : null,
         `Timeline: ${timeline}`,
         `Budget Range: ${budget}`,
+        designLines.length ? `----------------------------------` : null,
+        designLines.length ? `DESIGN & STYLE` : null,
+        ...designLines,
         `----------------------------------`,
         `Client Name: ${name}`,
         business ? `Business Name: ${business}` : null,
@@ -769,7 +804,17 @@
       if (summaryPre) summaryPre.textContent = summaryText;
 
       // WhatsApp pre-written message requested by user
-      const waPrewritten = `Hey Trixeltech! I heard about your service "${service}" in particular and I'm interested in getting started.\n\nProject Details:\n• Name: ${name}${business ? ' (' + business + ')' : ''}\n• Goal: ${goal}\n• Timeline: ${timeline}\n• Budget: ${budget}${notes ? '\n• Notes: ' + notes : ''}\n• Email: ${email}\n\nLooking forward to your fixed scope confirmation!`;
+      const designSummary = [
+        styleDirection ? `Style: ${styleDirection}` : null,
+        mood ? `Mood: ${mood}` : null,
+        primaryColor || secondaryColor ? `Colours: ${[primaryColor, secondaryColor].filter(Boolean).join(' / ')}` : null,
+        theme ? `Theme: ${theme}` : null,
+        typefacePreference ? `Typography: ${typefacePreference}` : null,
+        designLikes ? `Likes: ${designLikes}` : null,
+        designDislikes ? `Avoid: ${designDislikes}` : null
+      ].filter(Boolean).join('\n• ');
+
+      const waPrewritten = `Hey Trixeltech! I heard about your service "${service}" in particular and I'm interested in getting started.\n\nProject Details:\n• Name: ${name}${business ? ' (' + business + ')' : ''}\n• Goal: ${goal}\n• Timeline: ${timeline}\n• Budget: ${budget}${notes ? '\n• Notes: ' + notes : ''}${designSummary ? '\n• ' + designSummary : ''}\n• Email: ${email}\n\nLooking forward to your fixed scope confirmation!`;
 
       const waUrl = `https://wa.me/2347042998527?text=${encodeURIComponent(waPrewritten)}`;
       const emailUrl = `mailto:trixeltechnologies@gmail.com?subject=${encodeURIComponent(`Project Enquiry: ${service} - ${name}`)}&body=${encodeURIComponent(waPrewritten)}`;
@@ -809,6 +854,7 @@
     if (restartBtn) {
       restartBtn.addEventListener('click', () => {
         wizardForm.reset();
+        ['primaryColor','secondaryColor','styleDirection','mood','theme','typefacePreference','designLikes','designDislikes'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
         $$('.wizard-option').forEach(o => o.classList.remove('selected'));
         $$('.wizard-pane[data-step="1"] .wizard-option')[0]?.classList.add('selected');
         $$('.wizard-pane[data-step="2"] .wizard-option')[0]?.classList.add('selected');
