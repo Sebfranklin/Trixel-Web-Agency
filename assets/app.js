@@ -614,6 +614,8 @@
 
   /* ==========================================================================
      Interactive One-Prompt-at-a-Time Questionnaire Wizard (start.html)
+     12 steps: service, goal, business, current site, scope, brand/content,
+     design, accounts, timeline/budget, contact, extra, summary.
      ========================================================================== */
   const wizardForm = $('#interactiveWizard');
   if (wizardForm) {
@@ -625,24 +627,39 @@
     const subEl = $('#wizardStepSub');
     const panes = $$('.wizard-pane', wizardForm);
 
+    const TOTAL = 11;
     const stepHeaders = {
       1: { title: 'What are you looking to build?', sub: 'Select the option that best fits your business need right now.' },
       2: { title: 'What is your primary project goal?', sub: 'Tell us the key outcome that makes this project a success.' },
-      3: { title: 'What is your timeline and budget?', sub: 'Help us schedule production and align technical scope.' },
-      4: { title: 'How should it look and feel?', sub: 'Share your colours, style direction and mood so the design starts on the right note.' },
-      5: { title: 'Where should we send your quote?', sub: 'Direct contact info for your official fixed-scope proposal.' },
-      6: { title: 'Your enquiry is prepared!', sub: 'Review below and send directly to WhatsApp for immediate response.' }
+      3: { title: 'Tell us about the business.', sub: 'So the brief is accurate and we know who we are building for.' },
+      4: { title: 'Do you have a website or social page today?', sub: 'A link helps us see what exists. If you have none, tell us where customers find you now.' },
+      5: { title: 'Which pieces do you need?', sub: 'Select everything that applies. We will confirm what is in scope and what is extra.' },
+      6: { title: 'What do you have ready?', sub: 'No judgement if the answer is “nothing”. Knowing early keeps the timeline honest.' },
+      7: { title: 'How should it look and feel?', sub: 'Share your colours, style direction and mood so the design starts on the right note.' },
+      8: { title: 'Who controls your domain and tools?', sub: 'This tells us how much setup is involved.' },
+      9: { title: 'What is your timeline and budget?', sub: 'Help us schedule production and align technical scope.' },
+      10: { title: 'Where should we send your quote?', sub: 'Direct contact info for your official fixed-scope proposal.' },
+      11: { title: 'Anything else we should know?', sub: 'Reference sites, deadlines, existing systems, or questions you want answered first.' },
+      12: { title: 'Your enquiry is prepared!', sub: 'Review below and send directly to WhatsApp for immediate response.' }
     };
 
     let currentStep = 1;
 
-    // Wizard option click handling
+    // Wizard option click handling (single-select cards)
     $$('.wizard-pane .wizard-option').forEach(opt => {
       opt.addEventListener('click', () => {
         const pane = opt.closest('.wizard-pane');
         const field = opt.dataset.field;
         $$(`.wizard-option[data-field="${field}"]`, pane).forEach(o => o.classList.remove('selected'));
         opt.classList.add('selected');
+      });
+    });
+
+    // Multi-select chips (scope)
+    $$('.wizard-pane .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        chip.classList.toggle('selected');
+        chip.setAttribute('aria-pressed', String(chip.classList.contains('selected')));
       });
     });
 
@@ -676,20 +693,34 @@
       }
     }
 
-    function validateDesignStep() {
-      const styleDir = $('#styleDirection');
-      if (styleDir && !styleDir.value.trim()) {
-        alert('Please choose a style direction so we know how the site should feel.');
-        styleDir.focus();
-        return false;
-      }
-      return true;
+    function paneRequired(pane) {
+      const missing = [];
+      $$('[required]', pane).forEach(el => {
+        if (!el.value.trim()) {
+          missing.push(el);
+          el.classList.add('input-missing');
+        } else {
+          el.classList.remove('input-missing');
+        }
+      });
+      return missing;
     }
 
     function setStep(target) {
       if (target < 1) target = 1;
-      if (target > 6) target = 6;
-      if (target === 5 && currentStep === 4 && !validateDesignStep()) return;
+      if (target > 12) target = 12;
+      // Validate the pane we are leaving when moving forward past a form step.
+      if (target > currentStep && currentStep <= 11) {
+        const fromPane = panes.find(p => Number(p.dataset.step) === currentStep);
+        if (fromPane) {
+          const missing = paneRequired(fromPane);
+          if (missing.length) {
+            missing[0].focus();
+            alert('Please fill in the highlighted field' + (missing.length > 1 ? 's' : '') + ' before continuing.');
+            return;
+          }
+        }
+      }
       currentStep = target;
 
       panes.forEach(p => {
@@ -697,11 +728,11 @@
         p.classList.toggle('active', stepNum === currentStep);
       });
 
-      if (currentStep <= 5) {
-        const pct = Math.round((currentStep / 5) * 100);
+      if (currentStep <= 11) {
+        const pct = Math.round((currentStep / TOTAL) * 100);
         if (progressBar) progressBar.style.width = pct + '%';
         if (percentLabel) percentLabel.textContent = pct + '%';
-        if (stepLabel) stepLabel.textContent = `STEP ${currentStep} OF 5`;
+        if (stepLabel) stepLabel.textContent = `STEP ${currentStep} OF ${TOTAL}`;
       } else {
         if (progressBar) progressBar.style.width = '100%';
         if (percentLabel) percentLabel.textContent = '100%';
@@ -721,6 +752,11 @@
       }
     }
 
+    // Clear the "missing" mark as soon as the person types.
+    wizardForm.addEventListener('input', (e) => {
+      if (e.target && e.target.classList) e.target.classList.remove('input-missing');
+    });
+
     // Step navigation buttons
     $$('[data-next]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -736,7 +772,11 @@
       });
     });
 
-    // Form submission -> Step 5 summary & WhatsApp URL generation
+    function chipValues() {
+      return $$('.chip.selected').map(c => c.dataset.value);
+    }
+
+    // Form submission -> Step 12 summary & WhatsApp URL generation
     wizardForm.addEventListener('submit', (e) => {
       e.preventDefault();
 
@@ -759,7 +799,15 @@
       const whatsapp = waInput.value.trim();
       const email = emailInput.value.trim();
 
-      // Design & style preferences
+      // Extended brief fields
+      const industry = $('#industry')?.value.trim() || '';
+      const city = $('#city')?.value.trim() || '';
+      const currentUrl = $('#currentUrl')?.value.trim() || '';
+      const currentWhere = $('#currentWhere')?.value.trim() || '';
+      const features = chipValues();
+      const hasLogo = $('#hasLogo')?.value.trim() || '';
+      const copyReady = $('#copyReady')?.value.trim() || '';
+      const photosReady = $('#photosReady')?.value.trim() || '';
       const primaryColor = $('#primaryColor')?.value.trim() || '';
       const secondaryColor = $('#secondaryColor')?.value.trim() || '';
       const styleDirection = $('#styleDirection')?.value.trim() || '';
@@ -768,6 +816,12 @@
       const typefacePreference = $('#typefacePreference')?.value.trim() || '';
       const designLikes = $('#designLikes')?.value.trim() || '';
       const designDislikes = $('#designDislikes')?.value.trim() || '';
+      const domain = $('#domain')?.value.trim() || '';
+      const domainOwner = $('#domainOwner')?.value.trim() || '';
+      const integrations = $('#integrations')?.value.trim() || '';
+      const role = $('#clientRole')?.value.trim() || '';
+      const extraText = $('#extraText')?.value.trim() || '';
+
       const designLines = [
         primaryColor ? `Primary Colour: ${primaryColor}` : null,
         secondaryColor ? `Secondary Colour: ${secondaryColor}` : null,
@@ -779,6 +833,25 @@
         designDislikes ? `Avoid: ${designDislikes}` : null
       ].filter(Boolean);
 
+      const businessLines = [
+        industry ? `Industry: ${industry}` : null,
+        city ? `Location: ${city}` : null,
+        currentUrl ? `Current website: ${currentUrl}` : null,
+        currentWhere ? `Customers find them at: ${currentWhere}` : null
+      ].filter(Boolean);
+
+      const contentLines = [
+        hasLogo ? `Logo/brand: ${hasLogo}` : null,
+        copyReady ? `Written content: ${copyReady}` : null,
+        photosReady ? `Photos/media: ${photosReady}` : null
+      ].filter(Boolean);
+
+      const infraLines = [
+        domain ? `Domain: ${domain}` : null,
+        domainOwner ? `Domain access: ${domainOwner}` : null,
+        integrations ? `Orders/enquiries land: ${integrations}` : null
+      ].filter(Boolean);
+
       // Format summary
       const summaryLines = [
         `TRIXELTECH PROJECT ENQUIRY`,
@@ -786,13 +859,27 @@
         `Service: ${service}`,
         `Goal: ${goal}`,
         notes ? `Reference/Notes: ${notes}` : null,
-        `Timeline: ${timeline}`,
-        `Budget Range: ${budget}`,
+        businessLines.length ? `----------------------------------` : null,
+        businessLines.length ? `BUSINESS` : null,
+        ...businessLines,
+        features.length ? `----------------------------------` : null,
+        features.length ? `SCOPE` : null,
+        features.length ? `Features: ${features.join(', ')}` : null,
+        contentLines.length ? `----------------------------------` : null,
+        contentLines.length ? `CONTENT & BRAND` : null,
+        ...contentLines,
         designLines.length ? `----------------------------------` : null,
         designLines.length ? `DESIGN & STYLE` : null,
         ...designLines,
+        infraLines.length ? `----------------------------------` : null,
+        infraLines.length ? `ACCOUNTS & INFRASTRUCTURE` : null,
+        ...infraLines,
         `----------------------------------`,
-        `Client Name: ${name}`,
+        `Timeline: ${timeline}`,
+        `Budget Range: ${budget}`,
+        extraText ? `Anything else: ${extraText}` : null,
+        `----------------------------------`,
+        `Client Name: ${name}${role ? ' (' + role + ')' : ''}`,
         business ? `Business Name: ${business}` : null,
         `Client WhatsApp: ${whatsapp}`,
         `Client Email: ${email}`,
@@ -803,7 +890,6 @@
       const summaryPre = $('#wizardSummaryText');
       if (summaryPre) summaryPre.textContent = summaryText;
 
-      // WhatsApp pre-written message requested by user
       const designSummary = [
         styleDirection ? `Style: ${styleDirection}` : null,
         mood ? `Mood: ${mood}` : null,
@@ -814,7 +900,8 @@
         designDislikes ? `Avoid: ${designDislikes}` : null
       ].filter(Boolean).join('\n• ');
 
-      const waPrewritten = `Hey Trixeltech! I heard about your service "${service}" in particular and I'm interested in getting started.\n\nProject Details:\n• Name: ${name}${business ? ' (' + business + ')' : ''}\n• Goal: ${goal}\n• Timeline: ${timeline}\n• Budget: ${budget}${notes ? '\n• Notes: ' + notes : ''}${designSummary ? '\n• ' + designSummary : ''}\n• Email: ${email}\n\nLooking forward to your fixed scope confirmation!`;
+      // WhatsApp pre-written message requested by user
+      const waPrewritten = `Hey Trixeltech! I heard about your service "${service}" in particular and I'm interested in getting started.\n\nProject Details:\n• Name: ${name}${business ? ' (' + business + ')' : ''}\n• Goal: ${goal}\n• Timeline: ${timeline}\n• Budget: ${budget}${notes ? '\n• Notes: ' + notes : ''}${features.length ? '\n• Scope: ' + features.join(', ') : ''}${designSummary ? '\n• ' + designSummary : ''}\n• Email: ${email}\n\nLooking forward to your fixed scope confirmation!`;
 
       const waUrl = `https://wa.me/2347042998527?text=${encodeURIComponent(waPrewritten)}`;
       const emailUrl = `mailto:trixeltechnologies@gmail.com?subject=${encodeURIComponent(`Project Enquiry: ${service} - ${name}`)}&body=${encodeURIComponent(waPrewritten)}`;
@@ -825,7 +912,7 @@
       const emailSendBtn = $('#emailSendBtn');
       if (emailSendBtn) emailSendBtn.href = emailUrl;
 
-      setStep(5);
+      setStep(12);
     });
 
     // Copy Wizard Summary button
@@ -856,9 +943,10 @@
         wizardForm.reset();
         ['primaryColor','secondaryColor','styleDirection','mood','theme','typefacePreference','designLikes','designDislikes'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
         $$('.wizard-option').forEach(o => o.classList.remove('selected'));
+        $$('.chip').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
         $$('.wizard-pane[data-step="1"] .wizard-option')[0]?.classList.add('selected');
         $$('.wizard-pane[data-step="2"] .wizard-option')[0]?.classList.add('selected');
-        $$('.wizard-pane[data-step="3"] .wizard-option')[0]?.classList.add('selected');
+        $$('.wizard-pane[data-step="9"] .wizard-option')[0]?.classList.add('selected');
         setStep(1);
       });
     }
